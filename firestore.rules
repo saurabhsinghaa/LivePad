@@ -1,0 +1,42 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Each space is a document whose ID is the secret access key.
+    // There is no "list" permission, so keys cannot be enumerated.
+    match /spaces/{key} {
+
+      function validKey() {
+        return key.matches('[A-Z0-9-]{8,64}');
+      }
+
+      function validBody() {
+        let d = request.resource.data;
+        return d.notes is string && d.notes.size() <= 300000
+            && d.code is string && d.code.size() <= 300000
+            && d.codeLang is string && d.codeLang.size() <= 20
+            && d.expiresAt is timestamp
+            // expiry must be ~24h ahead (wide window tolerates client clock skew)
+            && d.expiresAt > request.time + duration.value(12, 'h')
+            && d.expiresAt < request.time + duration.value(36, 'h');
+      }
+
+      // Expired spaces are unreadable even before Firestore's TTL job removes them.
+      allow get: if validKey() && resource.data.expiresAt > request.time;
+
+      // Listing is allowed ONLY for already-expired spaces (used for cleanup),
+      // so active keys can never be enumerated.
+      allow list: if resource.data.expiresAt <= request.time
+                  && request.query.limit <= 50;
+
+      allow create: if validKey() && validBody();
+
+      allow update: if validKey()
+                    && resource.data.expiresAt > request.time
+                    && validBody();
+
+      // Anyone with the key can delete (manual delete, or expiry cleanup by clients).
+      allow delete: if validKey();
+    }
+  }
+}

@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  <title>LivePad — shared realtime space</title>
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <meta name="color-scheme" content="dark" />
+  <link rel="stylesheet" href="styles.css" />
+  <!-- Prettier (standalone) for code beautify -->
+  <script defer src="https://cdn.jsdelivr.net/npm/prettier@3.3.3/standalone.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/prettier@3.3.3/plugins/babel.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/prettier@3.3.3/plugins/estree.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/prettier@3.3.3/plugins/typescript.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/prettier@3.3.3/plugins/html.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/prettier@3.3.3/plugins/postcss.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/prettier@3.3.3/plugins/markdown.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/prettier@3.3.3/plugins/yaml.js"></script>
+  <!-- highlight.js for syntax colors -->
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script defer type="module" src="app.js"></script>
+</head>
+
+<body>
+
+  <!-- ============ LOBBY ============ -->
+  <section id="lobby" class="screen">
+    <div class="lobby-card">
+      <div class="brand big"><span class="logo">◈</span> LivePad</div>
+      <p class="tagline">A private, realtime space for text and code. Share the key, write together.
+        Spaces vanish after 24&nbsp;hours without edits.</p>
+
+      <button id="createBtn" class="btn primary wide">Create new space</button>
+
+      <div class="divider"><span>or join with a key</span></div>
+
+      <form id="joinForm" autocomplete="off">
+        <input id="keyInput" class="input mono" placeholder="XXXX-XXXX-XXXX-XXXX" spellcheck="false" maxlength="64" />
+        <button class="btn wide" type="submit">Join space</button>
+      </form>
+
+      <p id="lobbyMsg" class="lobby-msg" role="alert" hidden></p>
+    </div>
+  </section>
+
+  <!-- ============ WORKSPACE ============ -->
+  <section id="workspace" class="screen" hidden>
+    <header class="topbar">
+      <div class="brand"><span class="logo">◈</span> LivePad</div>
+
+      <div class="keychip" title="Access key">
+        <span class="label">KEY</span>
+        <code id="keyDisplay">—</code>
+        <button id="copyKey" class="icon-btn" title="Copy key">⧉</button>
+        <button id="copyLink" class="icon-btn" title="Copy share link">🔗</button>
+      </div>
+
+      <div class="spacer"></div>
+
+      <div id="expiry" class="expiry" title="Space is deleted after 24h without changes">Expires in —</div>
+      <div id="status" class="status" data-state="live"><i></i><span>Live</span></div>
+      <button id="deleteBtn" class="btn danger small">Delete</button>
+      <button id="leaveBtn" class="btn small">Leave</button>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="notes" role="tab">✎ Text</button>
+      <button class="tab" data-tab="code" role="tab">⌘ Code</button>
+    </nav>
+
+    <!-- TEXT PANE -->
+    <main id="pane-notes" class="pane">
+      <div class="toolbar" id="toolbar">
+        <button data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+        <button data-cmd="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+        <button data-cmd="underline" title="Underline (Ctrl+U)"><u>U</u></button>
+        <button data-cmd="strikeThrough" title="Strikethrough"><s>S</s></button>
+        <span class="sep"></span>
+        <button data-cmd="formatBlock" data-val="H1" title="Heading 1">H1</button>
+        <button data-cmd="formatBlock" data-val="H2" title="Heading 2">H2</button>
+        <button data-cmd="formatBlock" data-val="P" title="Normal paragraph">¶</button>
+        <button data-cmd="formatBlock" data-val="BLOCKQUOTE" title="Quote">❝</button>
+        <span class="sep"></span>
+        <button data-cmd="insertUnorderedList" title="Bullet list">• List</button>
+        <button data-cmd="insertOrderedList" title="Numbered list">1. List</button>
+        <button data-cmd="insertHorizontalRule" title="Divider">―</button>
+        <span class="sep"></span>
+        <button data-cmd="undo" title="Undo">↶</button>
+        <button data-cmd="redo" title="Redo">↷</button>
+        <button data-cmd="removeFormat" title="Clear formatting">Tx</button>
+      </div>
+      <div id="editor" class="editor" contenteditable="true" spellcheck="true"
+        data-placeholder="Start typing… everyone with the key sees it live."></div>
+    </main>
+
+    <!-- CODE PANE -->
+    <main id="pane-code" class="pane" hidden>
+      <div class="toolbar">
+        <label class="sel">
+          <span>Language</span>
+          <select id="langSelect">
+            <option value="javascript">JavaScript / JSX</option>
+            <option value="typescript">TypeScript</option>
+            <option value="json">JSON</option>
+            <option value="html">HTML</option>
+            <option value="css">CSS</option>
+            <option value="scss">SCSS</option>
+            <option value="markdown">Markdown</option>
+            <option value="yaml">YAML</option>
+            <option value="cpp">C++</option>
+            <option value="java">Java</option>
+            <option value="python">Python</option>
+            <option value="plain">Other / plain (basic tidy)</option>
+          </select>
+        </label>
+        <button id="beautifyBtn" class="btn ghost small" title="Format code (Prettier / clang-format / Ruff)">Format
+          code</button>
+        <button id="tabBtn" class="btn small" title="Insert indent (Tab)">⇥ Tab</button>
+        <button id="copyCode" class="btn small">Copy</button>
+        <button id="clearCode" class="btn small">Clear</button>
+        <div class="spacer"></div>
+        <span id="codeMeta" class="meta">0 lines</span>
+      </div>
+      <div class="code-wrap">
+        <pre id="gutter" class="gutter" aria-hidden="true">1</pre>
+        <div class="code-stack">
+          <pre id="hl" class="hl" aria-hidden="true"></pre>
+          <textarea id="code" class="code" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off"
+            autocorrect="off" placeholder="Paste or type code here…"></textarea>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <!-- themed confirm dialog (replaces browser confirm()) -->
+  <div id="modal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalText">
+      <h3 id="modalTitle">Are you sure?</h3>
+      <p id="modalText"></p>
+      <div class="modal-actions">
+        <button id="modalCancel" class="btn" type="button">Cancel</button>
+        <button id="modalOk" class="btn primary" type="button">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+
+</html>
