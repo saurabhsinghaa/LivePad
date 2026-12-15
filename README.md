@@ -11,6 +11,8 @@ Realtime shared text + code space. Dark theme, Firebase Firestore storage, no bu
   - C++ and Java via clang-format (WebAssembly), Python via Ruff (WebAssembly); each is downloaded (~2.5 MB) the first time you format that language
   - if the WebAssembly formatter can't load, C++/Java get brace-based re-indenting and Python gets a whitespace tidy
   - other languages get a basic whitespace tidy Live syntax colors (highlight.js), line numbers, Tab indent, copy, clear.
+- **Text size** – the **Aa** menu next to the tabs sets very small / small / normal / large / very large for both the text and the code. Remembered per device.
+- **Full screen (view only)** – the expand icon next to **Aa** hides everything except the content. Nothing can be edited or switched, live sync keeps updating, and the minimize icon (top right) returns to normal.
 - **24-hour auto-delete** – every text/code change resets a 24h timer. If nothing changes for 24h the space is deleted.
 
 ## Setup (≈5 minutes)

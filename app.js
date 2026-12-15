@@ -25,6 +25,7 @@ const el = {
   toast: $("#toast"),
   modal: $("#modal"), modalTitle: $("#modalTitle"), modalText: $("#modalText"),
   modalOk: $("#modalOk"), modalCancel: $("#modalCancel"),
+  sizeBtn: $("#sizeBtn"), sizeMenu: $("#sizeMenu"), fsBtn: $("#fsBtn"), fsExit: $("#fsExit"),
 };
 
 let db = null;
@@ -241,6 +242,7 @@ async function openSpace(k) {
 
 function leaveSpace(message) {
   if (leaving) return; leaving = true;
+  setFullscreen(false);
   unsub && unsub(); unsub = null;
   clearInterval(tickTimer);
   clearTimeout(notesTimer); clearTimeout(codeTimer); notesTimer = codeTimer = null;
@@ -574,6 +576,71 @@ el.clearCode.addEventListener("click", async () => {
   });
   if (!ok) return;
   el.code.value = ""; updateGutter(); scheduleCodeSave();
+});
+
+/* ------------------------------------------------------------------ */
+/*  Text size + full-screen (view-only) mode                           */
+/* ------------------------------------------------------------------ */
+const SIZES = { xs: 0.75, s: 0.875, m: 1, l: 1.25, xl: 1.5 };   // very small … very large
+
+function applySize(key, persist) {
+  if (!SIZES[key]) key = "m";
+  document.documentElement.style.setProperty("--scale", SIZES[key]);
+  el.sizeMenu.querySelectorAll("[data-size]").forEach((b) => {
+    const on = b.dataset.size === key;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-checked", String(on));
+  });
+  if (persist) { try { localStorage.setItem("livepad.size", key); } catch {} }
+}
+function setSizeMenu(open) {
+  el.sizeMenu.hidden = !open;
+  el.sizeBtn.setAttribute("aria-expanded", String(open));
+}
+{ let saved = null; try { saved = localStorage.getItem("livepad.size"); } catch {} applySize(saved, false); }
+
+el.sizeBtn.addEventListener("click", () => setSizeMenu(el.sizeMenu.hidden));
+el.sizeMenu.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-size]");
+  if (!b) return;
+  applySize(b.dataset.size, true);
+  setSizeMenu(false);
+});
+document.addEventListener("pointerdown", (e) => {
+  if (!el.sizeMenu.hidden && !e.target.closest(".size-wrap")) setSizeMenu(false);
+});
+
+// Full screen = everything hidden except the content; nothing can be edited or switched.
+// Live sync keeps running because the Firestore listener is untouched.
+let fullscreen = false;
+function setFullscreen(on) {
+  if (on === fullscreen) return;
+  if (on && !ref) return;
+  fullscreen = on;
+  el.workspace.classList.toggle("fs", on);
+  el.editor.contentEditable = on ? "false" : "true";
+  el.code.readOnly = on;
+  if (on) {
+    setSizeMenu(false);
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();   // drops the keyboard
+  }
+  // also hide the browser's own bars where the browser allows it (not on iPhone Safari)
+  try {
+    if (on && !document.fullscreenElement && document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+    } else if (!on && document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    }
+  } catch {}
+}
+el.fsBtn.addEventListener("click", () => setFullscreen(true));
+el.fsExit.addEventListener("click", () => setFullscreen(false));
+// leaving native full screen with the system gesture / Esc / back also leaves our mode
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && fullscreen) setFullscreen(false); });
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (!el.sizeMenu.hidden) setSizeMenu(false);
+  else if (fullscreen) setFullscreen(false);
 });
 
 /* ------------------------------------------------------------------ */
